@@ -2,7 +2,7 @@
 
 Zephyr application for the Nucleo-L476RG. It samples a BME280 and a thermistor (read through an MCP3008 ADC), shows both on OLED panels, and streams the readings over the serial console.
 
-This folder holds the application only. It needs the Zephyr workspace and the `mcp3008-zephyr` driver module next to it. See the workspace setup in the top-level README.
+This folder is the application repository. It is the root of a west project: the west manifest (`west.yml`) lives here, and the Zephyr tree and the MCP3008 driver are fetched into a workspace around it. The setup steps below create that workspace from this folder.
 
 ## Contents
 
@@ -12,8 +12,8 @@ This folder holds the application only. It needs the Zephyr workspace and the `m
 | `nucleo_l476rg.overlay` | Devicetree: buses, chip selects, sensors, panels, timer |
 | `prj.conf` | Kconfig options for the firmware |
 | `Kconfig`, `src/Kconfig.sample_clock` | Sample clock choice |
-| `CMakeLists.txt` | Build entry point; adds `../mcp3008-zephyr` as an extra module |
-| `west.yml` | Zephyr manifest used by `west init -l application` |
+| `CMakeLists.txt` | Build entry point |
+| `west.yml` | West manifest: Zephyr (pinned), HAL modules, and the MCP3008 driver |
 | `tests/unit/` | Host unit tests (ZTest, `native_sim`) |
 
 ## Source layout
@@ -36,15 +36,180 @@ This folder holds the application only. It needs the Zephyr workspace and the `m
 
 ## Requirements
 
-- Zephyr workspace set up as described in the top-level README (`west init -l application`, `west update`, `west zephyr-export`, `west sdk install`)
+- Linux with git, CMake, Ninja, Python 3.10 or later, and about 10 GB of free disk space
 - Nucleo-L476RG with its ST-LINK
-- Python environment from the workspace, activated before running `west`
+- Python environment created in the workspace, activated before running `west`
+
+## Creating the workspace from the application root
+
+The workspace is the folder that contains the application. Create it by cloning this repository, then let `west` fetch everything else from `west.yml`.
+
+### 1. Clone the application
+
+```bash
+mkdir -p ~/stm32_workspace
+cd ~/stm32_workspace
+git clone https://github.com/<your-username>/stm32-temperature-logger.git application
+cd application
+```
+
+Cloning into `application` keeps the folder name that `west` expects. If you received a zip file instead, extract it to `~/stm32_workspace/application`.
+
+### 2. Install the tools
+
+```bash
+sudo apt update
+sudo apt install --no-install-recommends git cmake ninja-build gperf ccache \
+    dfu-util device-tree-compiler wget python3-dev python3-pip python3-venv \
+    xz-utils file make gcc gcc-multilib openocd
+```
+
+`gcc-multilib` is needed for the host unit tests.
+
+**Windows:** see [Windows setup](#windows-setup) below. Use the Windows steps in place of steps 1 to 4.
+
+### 3. Create the Python environment and install west
+
+Run this from the application root. The environment is created one level up, in the workspace.
+
+```bash
+python3 -m venv ../.venv
+source ../.venv/bin/activate
+pip install west
+```
+
+Activate it (`source ../.venv/bin/activate`) in every new terminal.
+
+### 4. Initialise the workspace from the manifest
+
+From the application root:
+
+```bash
+west init -l .
+west update
+pip install -r ../zephyr/scripts/requirements.txt
+west zephyr-export
+west sdk install
+```
+
+- `west init -l .` reads `west.yml` in this folder and makes it the workspace manifest.
+- `west update` fetches Zephyr at the pinned revision, the HAL modules, and the MCP3008 driver into `../mcp3008-zephyr`.
+- `west sdk install` installs the ARM toolchain that matches the pinned Zephyr.
+
+The download is several hundred megabytes and can take a while.
+
+After this step the workspace looks like this:
+
+```
+stm32_workspace/
+├── .venv/              <- Python environment
+├── application/        <- this repository (west manifest)
+├── zephyr/             <- Zephyr RTOS, fetched by west
+├── modules/            <- HAL modules, fetched by west
+└── mcp3008-zephyr/     <- MCP3008 driver, fetched by west
+```
+
+Do not copy the driver in by hand. `west update` places it.
+
+## Windows setup
+
+Use this section in place of steps 1 to 4 above. The workspace layout and the commands from step 4 onward are the same. Commands are for PowerShell.
+
+### Prerequisites
+
+1. **Git for Windows.** Install from <https://git-scm.com/download/win>. Accept the defaults.
+2. **Python 3.10 or later.** Install from <https://www.python.org/downloads/windows/>. Tick **Add python.exe to PATH** in the installer.
+3. **CMake and Ninja.** Install with the Windows package manager:
+   ```powershell
+   winget install --id Kitware.CMake
+   winget install --id Ninja-build.Ninja
+   ```
+   Open a new PowerShell window after installing so the new tools are on the path.
+4. **Device tree compiler.** Zephyr's Windows setup installs it with the SDK. If `dtc` is not found later, follow the "Install dtc" note in the Zephyr Getting Started guide.
+5. **Serial and flashing drivers.** The Nucleo's ST-LINK driver is installed by ST's STM32CubeProgrammer, or by Windows Update on most systems. Check **Device Manager → Ports (COM & LPT)** for an entry such as "STMicroelectronics STLink Virtual COM Port". Note its COM number.
+6. **Flashing tool.** Install STM32CubeProgrammer from ST's website. Zephyr uses OpenOCD by default. The OpenOCD build for Zephyr is installed with the SDK. If `west flash` cannot find it, follow the Zephyr Getting Started guide for Windows.
+
+Zephyr's own Windows guide is the reference for any step that fails: <https://docs.zephyrproject.org/latest/develop/getting_started/index.html>.
+
+### Workspace setup
+
+```powershell
+New-Item -ItemType Directory -Force C:\stm32_workspace
+cd C:\stm32_workspace
+git clone https://github.com/<your-username>/stm32-temperature-logger.git application
+cd application
+```
+
+Create the Python environment in the workspace and install west:
+
+```powershell
+python -m venv ..\.venv
+..\.venv\Scripts\Activate.ps1
+pip install west
+```
+
+If PowerShell refuses to run the activation script, allow local scripts for your user once:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+Initialise the workspace from the manifest, then install the Zephyr SDK:
+
+```powershell
+west init -l .
+west update
+pip install -r ..\zephyr\scripts\requirements.txt
+west zephyr-export
+west sdk install
+```
+
+`west sdk install` downloads the ARM toolchain. On Windows it runs the SDK installer, and it may ask for administrator permission.
+
+### Build and flash on Windows
+
+From `C:\stm32_workspace`, with the environment active:
+
+```powershell
+west build -p always -b nucleo_l476rg application
+west flash
+```
+
+### Serial terminal on Windows
+
+Open the ST-LINK COM port at 115200 baud. Any terminal works. Two options:
+
+- **PuTTY:** connection type Serial, the COM number from Device Manager, speed 115200.
+- **Windows Terminal or PowerShell:** install `plink` or use the built-in `mode` and a serial monitor of your choice.
+
+### Unit tests on Windows
+
+The host tests use `native_sim`, which needs a 32-bit host toolchain. On Windows this is provided by the Zephyr SDK's host tools and the SDK's MinGW. If `west twister` cannot find a compiler, install the MinGW-w64 build from the Zephyr guide and retry.
+
+```powershell
+cd C:\stm32_workspace
+west twister -T application\tests\unit -p native_sim --inline-logs
+```
+
+If the native_sim build is difficult on Windows, run the unit tests in WSL 2 with the Linux steps above. The firmware build and flashing can stay on Windows.
+
+### Windows troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| `python` not recognised | Python was installed without **Add to PATH**. Reinstall, or use `py -3` in place of `python`. |
+| Activation script blocked | Run the execution-policy command above. |
+| `west` not recognised after activation | The environment is not active. Run the activate script again in the current window. |
+| `west flash` cannot find the board | Check the ST-LINK driver and the COM entry in Device Manager. Close any terminal that has the port open. |
+| Long path errors during `west update` | Enable long paths: `git config --system core.longpaths true` (run as administrator). |
+| `dtc` not found | Install it as described in the prerequisites. |
 
 ## Build
 
-From the workspace root, with the environment active:
+From the workspace folder (the parent of `application/`), with the environment active:
 
 ```bash
+cd ~/stm32_workspace
 west build -p always -b nucleo_l476rg application
 ```
 
@@ -148,9 +313,8 @@ Once the thermistor responds correctly, `ADC:` and `BME:` should agree within ab
 
 ### Unit tests (host, no hardware)
 
-From the workspace root:
-
 ```bash
+cd ~/stm32_workspace
 west twister -T application/tests/unit -p native_sim --inline-logs
 ```
 

@@ -2,6 +2,8 @@ manifest:
   remotes:
     - name: zephyrproject-rtos
       url-base: https://github.com/zephyrproject-rtos
+    - name: lynche12
+      url-base: https://github.com/lynche12
   projects:
     - name: zephyr
       remote: zephyrproject-rtos
@@ -9,6 +11,9 @@ manifest:
       import:
         name-allowlist:
           - hal_stm32
-          - cmsis_6 
-  self:
-    path: zephyr
+          - cmsis_6
+    - name: zephyr-mcp3008-driver
+      remote: lynche12
+      repo-path: zephyr-mcp3008-driver
+      revision: master
+      path: mcp3008-zephyr
