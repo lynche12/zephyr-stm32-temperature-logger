@@ -1,5 +1,3 @@
 # Application Kconfig
 
 source "Kconfig.zephyr"
-
-rsource "src/Kconfig.sample_clock"

@@ -11,7 +11,7 @@ This folder is the application repository. It is the root of a west project: the
 | `src/` | Application source |
 | `nucleo_l476rg.overlay` | Devicetree: buses, chip selects, sensors, panels, timer |
 | `prj.conf` | Kconfig options for the firmware |
-| `Kconfig`, `src/Kconfig.sample_clock` | Sample clock choice |
+| `Kconfig` | Zephyr Kconfig entry point |
 | `CMakeLists.txt` | Build entry point |
 | `west.yml` | West manifest: Zephyr (pinned), HAL modules, and the MCP3008 driver |
 | `tests/unit/` | Host unit tests (ZTest, `native_sim`) |
@@ -24,9 +24,7 @@ This folder is the application repository. It is the root of a west project: the
 | `thread_sensor.c` | Sensor thread (priority 5): reads both sensors on each tick and pushes samples to two queues |
 | `thread_console.c` | Console thread (priority 6): prints the `T:` stream. Also defines the `sample` shell commands |
 | `thread_display.c` | Display thread (priority 7): renders each sample on both panels |
-| `sample_clock.h` | Interface for the sample clock, used by the sensor and shell |
-| `sample_clock_ktimer.c` | Default clock, based on a kernel `k_timer` |
-| `sample_clock_counter.c` | Alternative clock, based on the dedicated `TIM6` counter. Not working yet |
+| `sample_clock.h` / `sample_clock.c` | Sample clock: periodic ticks from the dedicated `TIM6` counter (`counter6`) |
 | `sensor_bme280.c/.h` | BME280 read through the Zephyr sensor API |
 | `sensor_thermistor.c/.h` | Thermistor read through the MCP3008 ADC, converted with the beta equation |
 | `display.c/.h` | Hardware side of the displays: CFB text and `display_write()` for the trace |
@@ -213,15 +211,9 @@ cd ~/stm32_workspace
 west build -p always -b nucleo_l476rg application
 ```
 
-The build must finish with no warnings. The default build uses about 90 KB of flash and 22 KB of RAM.
+The build must finish with no warnings. The build uses about 95 KB of flash and 22 KB of RAM.
 
-To build the alternative sample clock:
-
-```bash
-west build -p always -b nucleo_l476rg application -- -DCONFIG_SAMPLE_CLOCK_COUNTER=y
-```
-
-This variant is **not working yet**. On hardware it produces a single sample instead of a continuous stream. Use the default build.
+The sample clock runs on TIM6 (`counter6`). The overlay sets its prescaler to 7999, giving a 10 kHz counter, so every rate from 1 to 10 Hz fits in the 16-bit top value. The clock fails with a logged error if the period does not fit.
 
 ## Flash
 
@@ -329,12 +321,12 @@ Expected result: 9 of 9 test cases pass. These cover the display logic only, not
 | `BME:` always `nan` | I2C wiring, address `0x76`, or power to the BME280. |
 | Trace OLED blank | SPI2 wiring, or chip select PB11. |
 | Text OLED blank | I2C wiring, or address `0x3C`. |
-| Only one sample from the counter build | Known defect. Use the default build. |
+| `sample clock unavailable` on start | TIM6 (`counter6`) not enabled in the overlay, or the clock failed to start. Check the log. |
 
 ## Known limitations
 
 - The thermistor conversion assumes the divider arrangement above. Its sign has not been confirmed on the board.
 - Output and typed input share one UART and can interleave.
 - The trace range is fixed, so out-of-range readings clip to the edge without a marker.
-- The counter-based sample clock is not working.
+- The TIM6 sample clock has been built but not yet verified on hardware. Confirm `sample start 1 5` and `sample start 10` produce a steady stream.
 - Timestamps are taken after the sensor reads, with 1 ms resolution.

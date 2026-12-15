@@ -4,14 +4,16 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Periodic sample clock. A k_timer gives a semaphore on each tick; the
- * sensor thread waits on it. Start and stop may be called from any thread.
+/* Periodic sample clock driven by the dedicated TIM6 counter (counter6).
+ * Each tick gives a semaphore that the sensor thread waits on. Start and
+ * stop may be called from any thread.
  */
 
 /* Start ticking every period_ms. count = -1 for continuous, >0 for a fixed
  * number of ticks. Restarts the clock if already running.
+ * Returns 0 on success, negative errno if the timing source is unavailable.
  */
-void sample_clock_start(uint32_t period_ms, int32_t count);
+int sample_clock_start(uint32_t period_ms, int32_t count);
 
 /* Stop ticking and discard any pending tick */
 void sample_clock_stop(void);

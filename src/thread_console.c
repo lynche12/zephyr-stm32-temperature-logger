@@ -81,8 +81,12 @@ static int cmd_start(const struct shell *sh, size_t argc, char **argv)
 		return -EINVAL;
 	}
 
+	if (sample_clock_start(1000U / (uint32_t)hz, (int32_t)count) != 0) {
+		shell_error(sh, "sample clock unavailable");
+		return -EIO;
+	}
+	
 	stream_sh = sh;
-	sample_clock_start(1000U / (uint32_t)hz, (int32_t)count);
 	shell_print(sh, "sampling %ld Hz, %s (Ctrl-C or q to stop)",
 		    hz, count < 0 ? "continuous" : "limited");
 	shell_set_bypass(sh, bypass_cb, NULL);

@@ -68,7 +68,7 @@
 
 &timers6 {
     status = "okay";
-    st,prescaler = <7999>;   /* 80 MHz / 8000 = 10 kHz */
+    st,prescaler = <7999>;   /* 80 MHz / 8000 = 10 kHz counter */
     counter6: counter {
         status = "okay";
     };
