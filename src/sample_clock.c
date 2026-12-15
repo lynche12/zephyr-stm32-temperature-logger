@@ -34,15 +34,13 @@ static void top_expired(const struct device *dev, void *user_data)
 		return;
 	}
 	if (remaining > 0 && --remaining == 0) {
-		/* Final tick still gives the semaphore so the thread takes it */
 		counter_stop(dev);
 		atomic_set(&running, 0);
 	}
 	if (k_sem_count_get(&sample_tick) != 0U) {
-		/* Previous tick not yet taken: count it as missed */
 		missed_ticks++;
 	}
-	/* Max count 1: an untaken tick coalesces with the next one */
+
 	k_sem_give(&sample_tick);
 }
 

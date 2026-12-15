@@ -13,8 +13,8 @@
 #define TRACE_FB_SIZE  (TRACE_W * TRACE_PAGES)
 
 /* Fixed visible range, hundredths of a degree. Readings outside it clip to the edge. */
-#define TRACE_MIN_CDEG  1800
-#define TRACE_MAX_CDEG  3200
+#define TRACE_MIN_CDEG  2000
+#define TRACE_MAX_CDEG  2600
 
 struct trace {
 	uint8_t fb[TRACE_FB_SIZE];
