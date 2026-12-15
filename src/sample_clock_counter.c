@@ -60,6 +60,11 @@ void sample_clock_start(uint32_t period_ms, int32_t count)
 	freq = counter_get_frequency(dev);
 	period_ticks = (uint32_t)((uint64_t)freq * period_ms / 1000U);
 
+	if(period_ticks == 0U || period_ticks - 1U > counter_get_max_top_value(dev)) {
+		LOG_ERR("period %u ms out of range at %u Hz", period_ms, freq);
+		return;
+	}
+
 	key = irq_lock();
 	counter_stop(dev);
 	k_sem_reset(&sample_tick);
@@ -67,7 +72,7 @@ void sample_clock_start(uint32_t period_ms, int32_t count)
 	remaining = count;
 	atomic_set(&running, 1);
 
-	top.ticks = period_ticks;
+	top.ticks = period_ticks - 1U;
 	err = counter_set_top_value(dev, &top);
 	if (err != 0) {
 		LOG_ERR("counter top set failed: %d", err);
