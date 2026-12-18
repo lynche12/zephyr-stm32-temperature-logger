@@ -37,10 +37,6 @@ static void draw_centered(const struct device *dev, const char *text,
 	cfb_print(dev, text, (x < 0) ? 0 : x, y);
 }
 
-/* Blank the panel and show the waiting message. With keep_active the cfb
- * framebuffer stays set up for display_render(); otherwise it is released so
- * the next panel can use it.
- */
 static int splash(const struct device *dev, bool keep_active)
 {
 	uint8_t font_w = 0;
@@ -76,7 +72,7 @@ static int splash(const struct device *dev, bool keep_active)
 
 int display_init(const struct device *text, const struct device *trace_panel)
 {
-	/* cfb has one global buffer, so the trace panel is done first and released */
+
 	int ret_trace = splash(trace_panel, false);
 	int ret_text = splash(text, true);
 
